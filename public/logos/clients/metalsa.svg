@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 64" fill="none">
+  <g transform="translate(66,4)">
+    <circle cx="19" cy="17" r="13" stroke="#0b3b7a" stroke-width="3.2"/>
+    <path d="M11 22c3-7 9-12 17-12M9 17c5-6 12-9 18-7" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="19" cy="17" r="3.5" fill="#0b3b7a"/>
+  </g>
+  <text x="85" y="53" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" letter-spacing="-0.02em" fill="#0b1d47">Metalsa</text>
+</svg>

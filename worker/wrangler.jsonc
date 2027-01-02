@@ -1,0 +1,35 @@
+{
+  // Merge these bindings into the existing Worker configuration when deploying.
+  // Replace the database_id with the real D1 database ID from `wrangler d1 create`.
+  // Add your deployed Pages/custom domains to ALLOWED_ORIGINS and set secrets via `wrangler secret put`:
+  //   SESSION_SECRET, OBSERVABILITY_TOKEN
+  "name": "aspirea-cms-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-29",
+  "vars": {
+    "ALLOWED_ORIGINS": "https://aspirea.in,https://www.aspirea.in",
+    "LOG_ENVIRONMENT": "production",
+    "LOG_RETENTION_DAYS": "30"
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aspirea-cms-db",
+      "database_id": "REPLACE_WITH_REAL_D1_DATABASE_ID",
+      "migrations_dir": "../migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "aspirea-website-media"
+    },
+    {
+      "binding": "LOGS_BUCKET",
+      "bucket_name": "aspirea-website-logs"
+    }
+  ]
+}

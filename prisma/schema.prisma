@@ -1,0 +1,720 @@
+// Prisma 7 schema for Cloudflare D1 (SQLite-compatible).
+// IDs are application-generated UUID strings; role/status/scope are validated strings
+// because SQLite has no PostgreSQL enums. See docs/cms-d1-setup.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  name                String
+  username            String?   @unique
+  email               String    @unique
+  passwordHash        String
+  phone               String?
+  department          String?
+  active              Boolean   @default(true)
+  role                String    @default("EMPLOYEE")
+  isGenericAdmin      Boolean   @default(false)
+  requestedRole       String?
+  accountStatus       String    @default("ACTIVE")
+  emailVerified       Boolean   @default(false)
+  emailVerifiedAt     DateTime?
+  approvedById        String?
+  approvedAt          DateTime?
+  disabledById        String?
+  disabledAt          DateTime?
+  disabledUntil       DateTime?
+  disableReason       String?
+  passwordChangedAt   DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  permissions         UserPermission[]      @relation("PermissionSubject")
+  grants              UserPermission[]      @relation("PermissionGrantor")
+  assignments         PageAssignment[]      @relation("AssignmentSubject")
+  assignedByMe        PageAssignment[]      @relation("AssignmentGrantor")
+  versions            ContentVersion[]      @relation("VersionAuthor")
+  submissions         ApprovalRequest[]     @relation("RequestSubmitter")
+  reviews             ApprovalRequest[]     @relation("RequestReviewer")
+  assignedReviews     ApprovalRequest[]     @relation("RequestAssignedReviewer")
+  publications        Publication[]         @relation("Publisher")
+  uploads             Media[]               @relation("Uploader")
+  sessions            Session[]
+  passwordResets      PasswordResetToken[]
+  emailVerifications     EmailVerificationToken[]
+  registrationRequests   RegistrationApproval[]  @relation("RegistrationSubject")
+  registrationReviews    RegistrationApproval[]  @relation("RegistrationReviewer")
+  activityLogs           ActivityLog[]
+  assignedEnquiries      Enquiry[]               @relation("EnquiryAssignee")
+  enquiryAssignmentsMade Enquiry[]               @relation("EnquiryAssignor")
+  emailDeliveryLogs      EmailDeliveryLog[]
+  disableHistory         AccountDisableHistory[] @relation("DisabledUser")
+  disabledByMe        AccountDisableHistory[] @relation("DisabledBy")
+  reactivatedByMe     AccountDisableHistory[] @relation("ReactivatedBy")
+  blogPosts           BlogPost[]            @relation("BlogAuthor")
+  blogReviews         BlogPost[]            @relation("BlogReviewer")
+  blogVersions        BlogVersion[]         @relation("BlogVersionAuthor")
+  notifications       Notification[]
+  audits              AuditLog[]            @relation("AuditActor")
+
+  @@map("User")
+}
+
+model Website {
+  id                  String                 @id @default(uuid())
+  name                String
+  domain              String                 @unique
+  createdAt           DateTime               @default(now())
+  settings            WebsiteSetting?
+  disableSettings     AccountDisableSetting?
+  pages               Page[]
+  media               Media[]
+  navigation          NavigationItem[]
+  permissions         UserPermission[]
+  assignments         PageAssignment[]
+  blogPosts           BlogPost[]
+  emailSetting        EmailSetting?
+  emailTemplates      EmailTemplate[]
+  enquiries           Enquiry[]
+
+  @@map("Website")
+}
+
+model WebsiteSetting {
+  websiteId           String   @id
+  maintenanceMode     Boolean  @default(false)
+  maintenanceMessage  String   @default("We are updating our website.")
+  approvalRequired          Boolean  @default(true)
+  theme                     Json     @default("{}")
+  blogFeedUrl               String?
+  sessionIdleTimeoutMinutes Int      @default(10)
+  passwordExpiryDays        Int      @default(90)
+  updatedById               String?
+  updatedAt           DateTime @updatedAt
+  website             Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@map("WebsiteSetting")
+}
+
+model AccountDisableSetting {
+  websiteId           String   @id
+  defaultDisableDays  Int      @default(5)
+  updatedById         String?
+  updatedAt           DateTime @updatedAt
+  website             Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@map("AccountDisableSetting")
+}
+
+model AccountDisableHistory {
+  id              String    @id @default(uuid())
+  userId          String
+  disabledById    String
+  disabledAt      DateTime  @default(now())
+  disabledUntil   DateTime
+  reason          String?
+  status          String    @default("DISABLED")
+  reactivatedById String?
+  reactivatedAt   DateTime?
+  createdAt       DateTime  @default(now())
+  user            User      @relation("DisabledUser", fields: [userId], references: [id], onDelete: Cascade)
+  disabledBy      User      @relation("DisabledBy", fields: [disabledById], references: [id])
+  reactivatedBy   User?     @relation("ReactivatedBy", fields: [reactivatedById], references: [id])
+
+  @@index([userId, status])
+  @@index([disabledUntil])
+  @@map("AccountDisableHistory")
+}
+
+model Page {
+  id           String           @id @default(uuid())
+  websiteId    String
+  slug         String
+  title        String
+  visible      Boolean          @default(true)
+  seo          Json             @default("{}")
+  website      Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  sections     Section[]
+  permissions  UserPermission[]
+  assignments  PageAssignment[]
+  activityLogs ActivityLog[]
+
+  @@unique([websiteId, slug])
+  @@index([websiteId])
+  @@map("Page")
+}
+
+model Section {
+  id           String           @id @default(uuid())
+  pageId       String
+  sectionKey   String
+  sectionType  String
+  sortOrder    Int              @default(0)
+  visible      Boolean          @default(true)
+  page         Page             @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  versions     ContentVersion[]
+  live         LiveSection?
+  permissions  UserPermission[]
+  assignments  PageAssignment[]
+  activityLogs ActivityLog[]
+
+  @@unique([pageId, sectionKey])
+  @@index([pageId, sortOrder])
+  @@map("Section")
+}
+
+model ContentVersion {
+  id           String            @id @default(uuid())
+  sectionId    String
+  number       Int
+  content      Json
+  state        String            @default("DRAFT")
+  authorId     String
+  createdAt    DateTime          @default(now())
+  section      Section           @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author       User              @relation("VersionAuthor", fields: [authorId], references: [id])
+  requests     ApprovalRequest[]
+  liveFor      LiveSection?      @relation("LiveVersion")
+  publications Publication[]
+
+  @@unique([sectionId, number])
+  @@unique([id, sectionId])
+  @@index([sectionId, createdAt])
+  @@map("ContentVersion")
+}
+
+model LiveSection {
+  sectionId String         @id
+  versionId String         @unique
+  updatedAt DateTime       @updatedAt
+  section   Section        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  version   ContentVersion @relation("LiveVersion", fields: [versionId, sectionId], references: [id, sectionId])
+
+  @@unique([versionId, sectionId])
+  @@map("LiveSection")
+}
+
+model ApprovalRequest {
+  id                 String         @id @default(uuid())
+  versionId          String
+  submitterId        String
+  assignedReviewerId String?
+  reviewerId         String?
+  status             String         @default("PENDING")
+  comment            String?
+  overrideById       String?
+  overrideAction     String?
+  overrideAt         DateTime?
+  createdAt          DateTime       @default(now())
+  reviewedAt         DateTime?
+  version            ContentVersion @relation(fields: [versionId], references: [id])
+  submitter          User           @relation("RequestSubmitter", fields: [submitterId], references: [id])
+  assignedReviewer   User?          @relation("RequestAssignedReviewer", fields: [assignedReviewerId], references: [id])
+  reviewer           User?          @relation("RequestReviewer", fields: [reviewerId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([versionId, status])
+  @@map("ApprovalRequest")
+}
+
+model Publication {
+  id          String         @id @default(uuid())
+  versionId   String
+  publisherId String
+  reason      String?
+  publishedAt DateTime       @default(now())
+  version     ContentVersion @relation(fields: [versionId], references: [id])
+  publisher   User           @relation("Publisher", fields: [publisherId], references: [id])
+
+  @@index([versionId, publishedAt])
+  @@map("Publication")
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  module      String?
+  action      String?
+  description String?
+  grants      UserPermission[]
+
+  @@map("Permission")
+}
+
+model UserPermission {
+  id           String     @id @default(uuid())
+  userId       String
+  permissionId String
+  scope        String
+  websiteId    String?
+  pageId       String?
+  sectionId    String?
+  grantedById  String
+  revokedAt    DateTime?
+  revokedById  String?
+  createdAt    DateTime   @default(now())
+  user         User       @relation("PermissionSubject", fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  grantor      User       @relation("PermissionGrantor", fields: [grantedById], references: [id])
+  website      Website?   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  page         Page?      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  section      Section?   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, permissionId, scope])
+  @@map("UserPermission")
+}
+
+model PageAssignment {
+  id           String   @id @default(uuid())
+  userId       String
+  scope        String
+  websiteId    String?
+  pageId       String?
+  sectionId    String?
+  assignedById String
+  canView      Boolean  @default(false)
+  canCreate    Boolean  @default(false)
+  canEdit      Boolean  @default(false)
+  canDelete    Boolean  @default(false)
+  canSubmit    Boolean  @default(false)
+  canApprove   Boolean  @default(false)
+  canPublish   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation("AssignmentSubject", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy   User     @relation("AssignmentGrantor", fields: [assignedById], references: [id])
+  website      Website? @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  page         Page?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  section      Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scope])
+  @@index([pageId])
+  @@index([sectionId])
+  @@map("PageAssignment")
+}
+
+model BlogCategory {
+  id          String     @id @default(uuid())
+  name        String
+  slug        String     @unique
+  description String?
+  createdAt   DateTime   @default(now())
+  posts       BlogPost[]
+
+  @@map("BlogCategory")
+}
+
+model BlogTag {
+  id        String        @id @default(uuid())
+  name      String
+  slug      String        @unique
+  createdAt DateTime      @default(now())
+  posts     BlogPostTag[]
+
+  @@map("BlogTag")
+}
+
+model BlogPost {
+  id               String        @id @default(uuid())
+  websiteId        String
+  slug             String
+  title            String
+  excerpt          String        @default("")
+  content          String        @default("")
+  featuredImageUrl String?
+  categoryId       String?
+  seoTitle         String?
+  seoDescription   String?
+  status           String        @default("DRAFT")
+  authorId         String
+  reviewerId       String?
+  reviewedAt       DateTime?
+  reviewComment    String?
+  scheduledAt      DateTime?
+  publishedAt      DateTime?
+  currentVersionId String?
+  liveVersionId    String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  website          Website       @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  category         BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author           User          @relation("BlogAuthor", fields: [authorId], references: [id])
+  reviewer         User?         @relation("BlogReviewer", fields: [reviewerId], references: [id])
+  versions         BlogVersion[]
+  tags             BlogPostTag[]
+
+  @@unique([websiteId, slug])
+  @@index([status, publishedAt])
+  @@index([authorId, status])
+  @@map("BlogPost")
+}
+
+model BlogVersion {
+  id               String    @id @default(uuid())
+  blogPostId       String
+  number           Int
+  title            String
+  slug             String
+  excerpt          String    @default("")
+  content          String    @default("")
+  featuredImageUrl String?
+  categoryId       String?
+  tagsJson         String    @default("[]")
+  seoTitle         String?
+  seoDescription   String?
+  status           String    @default("DRAFT")
+  authorId         String
+  reviewerId       String?
+  reviewedAt       DateTime?
+  reviewComment    String?
+  scheduledAt      DateTime?
+  createdAt        DateTime  @default(now())
+  blogPost         BlogPost  @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  author           User      @relation("BlogVersionAuthor", fields: [authorId], references: [id])
+
+  @@unique([blogPostId, number])
+  @@index([blogPostId, createdAt])
+  @@map("BlogVersion")
+}
+
+model BlogPostTag {
+  blogPostId String
+  tagId      String
+  blogPost   BlogPost @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  tag        BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([blogPostId, tagId])
+  @@map("BlogPostTag")
+}
+
+model Media {
+  id           String   @id @default(uuid())
+  websiteId    String
+  storageKey   String   @unique
+  publicUrl    String?
+  mimeType     String
+  sizeBytes    Int
+  altText      String?
+  uploadedById String
+  createdAt    DateTime @default(now())
+  website      Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation("Uploader", fields: [uploadedById], references: [id])
+
+  @@index([websiteId])
+  @@map("Media")
+}
+
+model NavigationItem {
+  id        String  @id @default(uuid())
+  websiteId String
+  label     String
+  href      String
+  sortOrder Int     @default(0)
+  visible   Boolean @default(true)
+  website   Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, sortOrder])
+  @@map("NavigationItem")
+}
+
+model Session {
+  id            String    @id @default(uuid())
+  userId        String
+  tokenHash     String    @unique
+  rememberMe    Boolean   @default(false)
+  csrfTokenHash String?
+  userAgent     String?
+  ipAddress     String?
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  lastActivityAt DateTime?
+  createdAt      DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("Session")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("PasswordResetToken")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("EmailVerificationToken")
+}
+
+model Notification {
+  id            String   @id @default(uuid())
+  recipientId   String
+  type          String
+  title         String
+  message       String
+  referenceId   String?
+  referenceType String?
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  recipient     User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("Notification")
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@map("RateLimit")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json     @default("{}")
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@map("AuditLog")
+}
+
+model RegistrationApproval {
+  id              String    @id @default(uuid())
+  userId          String
+  requestedRole   String    @default("EMPLOYEE")
+  status          String    @default("PENDING")
+  reviewedById    String?
+  reviewerRole    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  remarks         String?
+  createdAt       DateTime  @default(now())
+  user            User      @relation("RegistrationSubject", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer        User?     @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, status])
+  @@index([requestedRole, status])
+  @@map("RegistrationApproval")
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String
+  pageId      String?
+  sectionId   String?
+  actionType  String
+  contentType String   @default("Text")
+  fieldName   String?
+  oldValue    String?
+  newValue    String?
+  status      String   @default("SUCCESS")
+  details     Json     @default("{}")
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page        Page?    @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  section     Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, pageId, createdAt])
+  @@index([pageId, sectionId])
+  @@index([actionType, status])
+  @@map("ActivityLog")
+}
+
+model ApplicationLog {
+  id            String   @id @default(uuid())
+  userId        String?
+  userName      String?
+  userRole      String?
+  eventType     String
+  module        String
+  action        String
+  targetType    String?
+  targetId      String?
+  previousValue String?
+  newValue      String?
+  status        String   @default("SUCCESS")
+  errorDetails  String?
+  details       String   @default("{}")
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@index([module, createdAt])
+  @@index([userRole, status, createdAt])
+  @@index([userId, createdAt])
+  @@map("ApplicationLog")
+}
+
+model EmailSetting {
+  id                       String    @id @default(uuid())
+  websiteId                String    @unique
+  provider                 String    @default("GMAIL")
+  smtpHost                 String    @default("smtp.gmail.com")
+  smtpPort                 Int       @default(587)
+  encryption               String    @default("STARTTLS")
+  authMode                 String    @default("OAUTH2")
+  senderEmail              String    @default("")
+  senderDisplayName        String    @default("ASPIREA Enquiries")
+  receiverEmail            String    @default("")
+  additionalReceiverEmails String    @default("[]")
+  ccEmail                  String    @default("")
+  bccEmail                 String    @default("")
+  replyToEmail             String    @default("")
+  subjectTemplate          String    @default("New Enquiry [{{reference}}] from {{name}} — {{service}}")
+  notificationsEnabled     Boolean   @default(true)
+  customerAutoReplyEnabled Boolean   @default(true)
+  emailOtpEnabled          Boolean   @default(true)
+  oauthClientId            String    @default("")
+  encryptedSecrets         String?
+  hasAppPassword           Boolean   @default(false)
+  hasOAuthCredentials      Boolean   @default(false)
+  credentialsUpdatedAt     DateTime?
+  lastTestedAt             DateTime?
+  lastTestStatus           String?
+  lastTestMessage          String?
+  updatedById              String?
+  updatedAt                DateTime  @updatedAt
+  website                  Website   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@map("EmailSetting")
+}
+
+model EmailTemplate {
+  id               String   @id @default(uuid())
+  websiteId        String
+  templateKey      String
+  name             String
+  subjectTemplate  String
+  bodyTextTemplate String
+  bodyHtmlTemplate String
+  enabled          Boolean  @default(true)
+  updatedById      String?
+  updatedAt        DateTime @updatedAt
+  website          Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, templateKey])
+  @@map("EmailTemplate")
+}
+
+model Enquiry {
+  id                      String             @id @default(uuid())
+  referenceCode           String             @unique
+  websiteId               String
+  source                  String             @default("CONTACT_US")
+  pageUrl                 String?
+  fullName                String
+  email                   String             @default("")
+  phone                   String             @default("")
+  mobile_number           String             @default("")
+  country_code            String             @default("")
+  email_verified          Int                @default(0)
+  company                 String?
+  service                 String             @default("General Enquiry")
+  message                 String
+  metadataJson            String             @default("{}")
+  status                  String             @default("NEW")
+  notificationStatus      String             @default("PENDING")
+  customerAutoReplyStatus String             @default("SKIPPED")
+  lastDeliveryError       String?
+  assignedToId            String?
+  assignedById            String?
+  assignedAt              DateTime?
+  notes                   String?
+  ipAddress               String?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  created_at              Int?
+  updated_at              Int?
+  website                 Website            @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  assignedTo              User?              @relation("EnquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedBy              User?              @relation("EnquiryAssignor", fields: [assignedById], references: [id], onDelete: SetNull)
+  deliveryLogs            EmailDeliveryLog[]
+
+  @@index([status, createdAt])
+  @@index([notificationStatus, createdAt])
+  @@index([assignedToId, createdAt])
+  @@index([source, createdAt])
+  @@index([email])
+  @@index([mobile_number])
+  @@index([phone])
+  @@index([country_code])
+  @@index([createdAt])
+  @@map("Enquiry")
+}
+
+model EnquiryEmailOtp {
+  id                    String    @id @default(uuid())
+  email                 String
+  otpHash               String
+  salt                  String
+  attempts              Int       @default(0)
+  verifiedAt            DateTime?
+  verificationTokenHash String?
+  expiresAt             DateTime
+  consumedAt            DateTime?
+  ipAddress             String?
+  createdAt             DateTime  @default(now())
+
+  @@index([email, expiresAt])
+  @@index([expiresAt])
+  @@map("EnquiryEmailOtp")
+}
+
+model EmailDeliveryLog {
+  id              String   @id @default(uuid())
+  enquiryId       String?
+  kind            String
+  provider        String   @default("GMAIL")
+  authMode        String   @default("OAUTH2")
+  senderEmail     String   @default("")
+  recipientEmails String   @default("[]")
+  ccEmails        String   @default("[]")
+  bccEmails       String   @default("[]")
+  replyToEmail    String?
+  subject         String   @default("")
+  status          String
+  smtpResponse    String?
+  errorMessage    String?
+  triggeredById   String?
+  createdAt       DateTime @default(now())
+  enquiry         Enquiry? @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  triggeredBy     User?    @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([kind, createdAt])
+  @@index([enquiryId, createdAt])
+  @@map("EmailDeliveryLog")
+}

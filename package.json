@@ -1,0 +1,48 @@
+{
+  "name": "aspirea-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev-all.mjs",
+    "dev:web": "next dev --turbopack",
+    "build": "next build && node scripts/flatten-prefetch.mjs",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "test:e2e": "node tests/e2e/run-e2e.mjs",
+    "test": "npm run typecheck && npm run cms:typecheck && npm run lint && npm run test:e2e",
+    "cms:typecheck": "tsc -p worker/tsconfig.json --noEmit",
+    "cms:db:migrate:local": "wrangler d1 migrations apply aspirea-cms-db --local --config worker/wrangler.jsonc",
+    "cms:db:migrate:remote": "wrangler d1 migrations apply aspirea-cms-db --remote --config worker/wrangler.jsonc",
+    "cms:db:seed:local": "wrangler d1 execute aspirea-cms-db --local --config worker/wrangler.jsonc --file scripts/seed.sql",
+    "cms:db:seed:remote": "wrangler d1 execute aspirea-cms-db --remote --config worker/wrangler.jsonc --file scripts/seed.sql",
+    "cms:dev": "wrangler dev --config worker/wrangler.jsonc --local --ip 127.0.0.1 --port 8787",
+    "cms:deploy": "wrangler deploy --config worker/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@prisma/adapter-d1": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.1.5"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.2.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^10.0.0",
+    "eslint-config-next": "16.5.1",
+    "postcss": "^8.5.6",
+    "prettier": "^3.5.0",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.177.0"
+  }
+}

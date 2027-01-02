@@ -1,0 +1,27 @@
+﻿
+Point 1:-
+
+Above image from home page 
+There will be one Admin page the projects details can be updated by admin and admin can add project details and image which comes here and as well in the projects details also.
+
+While uploading by admin there will be option for which type of project it is either it comes under existing type or add new one admin can add category and some completion of the project .And admin can add these option category location scope status spaces worked. So it can show in the home page also with sqft like 1st image attached here.
+
+Point 2:- In corporate About us present is like below image 
+We have to change this to below 
+
+This things also can control by admin so admin can add or update here all team members profile and globally when anyone click on the any of the profile it will show all the team members details in another page and where it will show the details of every team member designation experience etc etc. everything will 500 chracters.
+Point 3:-In the corporate Ethics admin can add/modify below portion from MD message to booklet which can be upload by admin.
+
+And 
+Add below images details 
+
+Point 4 :- 
+In corporate safety performance this portion can be add/modify by admin basically indicators 
+This below portion can be update by admin where mentioned all the details 
+
+Actually keep the structure the same admin can restructure the page with images and some words.and can upload the pdf also .
+No need of safety indicator in the existing page 
+Point 4 :-
+Every section can be edit or modify by admin in the below page
+
+
