@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { cms, CmsError } from '@/lib/cms-client';
 import type { CmsUser, EmailDeliveryLogRow, EnquiryAccess, EnquiryRow, Role } from '@/lib/cms-client';
-import { downloadCsv } from '@/lib/csv';
+import { downloadCsv, systemTimestampForFilename } from '@/lib/csv';
 
 const STATUS_BADGE: Record<string, { bg: string; fg: string }> = {
   NEW: { bg: '#dbeafe', fg: '#1e40af' },
@@ -135,6 +135,15 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
     };
   }, [statusFilter, notifFilter, sourceFilter, assigneeFilter, dateFrom, dateTo, search, page, pageSize]);
 
+  useEffect(() => {
+    if (!selected) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selected]);
+
   async function openDetail(row: EnquiryRow) {
     setError('');
     setNotice('');
@@ -244,7 +253,7 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
         String(r.notes ?? ''),
         String(r.createdAt ?? ''),
       ]);
-      downloadCsv(`aspirea-enquiries-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+      downloadCsv(`aspirea-enquiries-${systemTimestampForFilename()}.csv`, [header, ...rows]);
       setNotice(`Exported ${rows.length} enquiry record(s) to CSV.`);
     } catch (err) {
       setError(err instanceof CmsError ? err.message : 'Export failed.');
@@ -439,25 +448,8 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
               : 'No enquiries found matching the selected filters.'}
           </p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #dbe4ef', color: '#475569', fontSize: 11, textTransform: 'uppercase' }}>
-                  <th style={{ padding: 8 }}>Enquiry ID</th>
-                  <th style={{ padding: 8 }}>Visitor Name</th>
-                  <th style={{ padding: 8 }}>Email &amp; Verification</th>
-                  <th style={{ padding: 8 }}>Country</th>
-                  <th style={{ padding: 8 }}>Mobile Number</th>
-                  <th style={{ padding: 8 }}>Enquiry Message</th>
-                  <th style={{ padding: 8 }}>Status</th>
-                  {!access.assignedOnly && <th style={{ padding: 8 }}>Email Delivery</th>}
-                  <th style={{ padding: 8 }}>Assigned Employee</th>
-                  <th style={{ padding: 8 }}>Submitted</th>
-                  <th style={{ padding: 8 }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enquiries.map((row) => {
+          <div className="enquiry-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, minWidth: 0 }}>
+            {enquiries.map((row) => {
                   const sStyle = STATUS_BADGE[row.status] ?? { bg: '#f1f5f9', fg: '#334155' };
                   const nStyle = EMAIL_BADGE[row.notificationStatus] ?? { bg: '#f1f5f9', fg: '#334155' };
                   const aStyle = EMAIL_BADGE[row.customerAutoReplyStatus] ?? { bg: '#f1f5f9', fg: '#334155' };
@@ -466,88 +458,73 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
                   const fullTelDisplay = row.phone || (rawCountry && rawCountry !== 'INTL' && !rawMobile.startsWith('+') ? `${rawCountry} ${rawMobile}` : rawMobile);
                   const telHref = `tel:${fullTelDisplay.replace(/\s+/g, '')}`;
                   return (
-                    <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9', verticalAlign: 'top' }}>
-                      <td style={{ padding: 8, fontWeight: 700, color: 'var(--navy)', whiteSpace: 'nowrap' }}>
-                        {row.referenceCode}
-                      </td>
-                      <td style={{ padding: 8 }}>
-                        <div style={{ fontWeight: 700, color: 'var(--navy)' }}>{row.fullName}</div>
-                        {row.company && <div style={{ fontSize: 11, color: '#64748b' }}>{row.company}</div>}
-                        <span className="cms-tag" style={{ marginTop: 4 }}>{row.source}</span>
-                      </td>
-                      <td style={{ padding: 8 }}>
-                        <div style={{ fontSize: 12, color: '#0f172a', wordBreak: 'break-word' }}>{row.email || '—'}</div>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            marginTop: 4,
-                            padding: '2px 7px',
-                            borderRadius: 99,
-                            fontSize: 10,
-                            fontWeight: 700,
-                            background: row.emailVerified ? '#dcfce7' : '#f1f5f9',
-                            color: row.emailVerified ? '#166534' : '#475569',
-                          }}
-                        >
-                          {row.emailVerified ? 'Email Verified' : 'Not Verified'}
-                        </span>
-                      </td>
-                      <td style={{ padding: 8, whiteSpace: 'nowrap', fontWeight: 600, color: '#334155' }}>
-                        {rawCountry}
-                      </td>
-                      <td style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <a
-                            href={telHref}
-                            style={{ fontWeight: 700, color: 'var(--blue)', textDecoration: 'underline' }}
-                            title={`Call ${fullTelDisplay}`}
-                          >
-                            {rawMobile}
-                          </a>
-                          {rawMobile && (
-                            <button
-                              type="button"
-                              className="cms-button cms-button-outline"
-                              aria-label={`Copy mobile number for ${row.fullName}`}
-                              style={{ minHeight: 24, padding: '0 7px', fontSize: 10 }}
-                              onClick={() => void copyMobile(`row-${row.id}`, fullTelDisplay)}
-                            >
-                              {copiedKey === `row-${row.id}` ? 'Copied!' : 'Copy'}
-                            </button>
-                          )}
+                    <article key={row.id} style={{ padding: 14, borderRadius: 10, border: '1px solid #dbe4ef', background: '#fff', minWidth: 0, boxShadow: '0 4px 14px rgba(11,63,122,.04)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Enquiry ID</div>
+                          <strong style={{ color: 'var(--navy)', overflowWrap: 'anywhere' }}>{row.referenceCode}</strong>
                         </div>
-                      </td>
-                      <td style={{ padding: 8, maxWidth: 220 }}>
-                        <div style={{ fontWeight: 600, color: 'var(--navy)' }}>{row.service}</div>
-                        <div style={{ fontSize: 11, color: '#475569', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                          {row.message}
-                        </div>
-                      </td>
-                      <td style={{ padding: 8 }}>
-                        <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 800, background: sStyle.bg, color: sStyle.fg }}>
+                        <span style={{ padding: '3px 9px', borderRadius: 99, fontSize: 10, fontWeight: 800, background: sStyle.bg, color: sStyle.fg }}>
                           {row.status}
                         </span>
-                      </td>
-                      {!access.assignedOnly && (
-                        <td style={{ padding: 8 }}>
-                          <div style={{ display: 'grid', gap: 4 }}>
-                            <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 800, background: nStyle.bg, color: nStyle.fg, width: 'fit-content' }}>
-                              Admin: {row.notificationStatus}
-                            </span>
-                            <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: aStyle.bg, color: aStyle.fg, width: 'fit-content' }}>
-                              Reply: {row.customerAutoReplyStatus}
-                            </span>
+                      </div>
+                      <div className="enquiry-card-details" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, minWidth: 0 }}>
+                        <div>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Visitor Name</div>
+                          <strong style={{ color: 'var(--navy)', overflowWrap: 'anywhere' }}>{row.fullName}</strong>
+                          {row.company && <div style={{ fontSize: 11, color: '#64748b', overflowWrap: 'anywhere' }}>Company: {row.company}</div>}
+                          <div style={{ fontSize: 11, color: '#64748b', overflowWrap: 'anywhere' }}>Source: {row.source}</div>
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Email &amp; Verification</div>
+                          <div style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{row.email || '—'}</div>
+                          <span style={{ display: 'inline-block', marginTop: 3, padding: '2px 7px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: row.emailVerified ? '#dcfce7' : '#f1f5f9', color: row.emailVerified ? '#166534' : '#475569' }}>
+                            {row.emailVerified ? 'Email Verified' : 'Not Verified'}
+                          </span>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Country</div>
+                          <strong>{rawCountry}</strong>
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Mobile Number</div>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                            <a href={telHref} style={{ fontWeight: 700, color: 'var(--blue)', textDecoration: 'underline', overflowWrap: 'anywhere' }}>{rawMobile || '—'}</a>
+                            {rawMobile && (
+                              <button type="button" className="cms-button cms-button-outline" aria-label={`Copy mobile number for ${row.fullName}`} style={{ minHeight: 24, padding: '0 7px', fontSize: 10 }} onClick={() => void copyMobile(`row-${row.id}`, fullTelDisplay)}>
+                                {copiedKey === `row-${row.id}` ? 'Copied!' : 'Copy'}
+                              </button>
+                            )}
                           </div>
-                        </td>
-                      )}
-                      <td style={{ padding: 8, color: row.assignedToName ? 'var(--navy)' : '#64748b' }}>
-                        {row.assignedToName ?? 'Unassigned'}
-                      </td>
-                      <td style={{ padding: 8, whiteSpace: 'nowrap', color: '#475569' }}>
-                        {row.createdAt.slice(0, 16).replace('T', ' ')}
-                      </td>
-                      <td style={{ padding: 8 }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        </div>
+                        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Enquiry Message</div>
+                          <strong style={{ color: 'var(--navy)' }}>{row.service}</strong>
+                          <p style={{ margin: '3px 0 0', color: '#475569', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{row.message || '—'}</p>
+                        </div>
+                        {!access.assignedOnly && (
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Email Delivery</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                              <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 800, background: nStyle.bg, color: nStyle.fg }}>Admin: {row.notificationStatus}</span>
+                              <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: aStyle.bg, color: aStyle.fg }}>Reply: {row.customerAutoReplyStatus}</span>
+                            </div>
+                          </div>
+                        )}
+                        <div>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Assigned Employee</div>
+                          <strong style={{ color: row.assignedToName ? 'var(--navy)' : '#64748b', overflowWrap: 'anywhere' }}>{row.assignedToName ?? 'Unassigned'}</strong>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Submitted</div>
+                          <strong>{row.createdAt.slice(0, 16).replace('T', ' ')}</strong>
+                        </div>
+                        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Page URL</div>
+                          <div style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{row.pageUrl || '—'}</div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
                           <button
                             type="button"
                             className="cms-button cms-button-outline"
@@ -567,13 +544,10 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
                               {busyId === row.id ? 'Retrying...' : 'Retry Email'}
                             </button>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                      </div>
+                    </article>
                   );
-                })}
-              </tbody>
-            </table>
+            })}
           </div>
         )}
 
@@ -631,7 +605,17 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
         >
           <div
             className="cms-card"
-            style={{ maxWidth: 760, width: '100%', maxHeight: '88vh', overflowY: 'auto', display: 'grid', gap: 14 }}
+            style={{
+              maxWidth: 1180,
+              width: 'calc(100vw - 32px)',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              display: 'grid',
+              gap: 12,
+              padding: 18,
+              minWidth: 0,
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -653,7 +637,20 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid #dbe4ef', fontSize: 12 }}>
+            <div
+              className="enquiry-detail-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 8,
+                padding: 10,
+                borderRadius: 8,
+                background: '#f8fafc',
+                border: '1px solid #dbe4ef',
+                fontSize: 12,
+                minWidth: 0,
+              }}
+            >
               <div><strong>Enquiry ID:</strong> {selected.enquiry.referenceCode}</div>
               <div><strong>Record UUID:</strong> <span style={{ fontSize: 11, color: '#64748b' }}>{selected.enquiry.id}</span></div>
               <div><strong>Visitor Name:</strong> {selected.enquiry.fullName}</div>
@@ -710,7 +707,7 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
 
             <div style={{ padding: 12, borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', fontSize: 13 }}>
               <strong style={{ display: 'block', marginBottom: 6, fontSize: 12, color: 'var(--navy)' }}>Visitor Message</strong>
-              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{selected.enquiry.message}</p>
+              <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: 0 }}>{selected.enquiry.message}</p>
             </div>
 
             {(() => {
@@ -771,7 +768,10 @@ export function EnquiriesPanel({ currentUser }: { currentUser: CmsUser }) {
               );
             })()}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+            <div
+              className="enquiry-detail-grid"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, minWidth: 0 }}
+            >
               <label className="cms-field" style={{ margin: 0 }}>
                 Enquiry Status
                 <select value={modalStatus} onChange={(e) => setModalStatus(e.target.value as EnquiryRow['status'])}>

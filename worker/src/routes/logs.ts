@@ -1,5 +1,6 @@
 import {
   compactAndPruneR2Logs,
+  formatSystemTimestamp,
   listR2LogObjects,
   newSpanId,
   queryR2Logs,
@@ -176,7 +177,7 @@ export async function handleQueryLogs(request: Request, env: Env): Promise<Respo
       status: 200,
       headers: {
         'content-type': 'application/x-ndjson; charset=utf-8',
-        'content-disposition': 'attachment; filename="aspirea-r2-logs.ndjson"',
+        'content-disposition': `attachment; filename="aspirea-r2-logs-${formatSystemTimestamp()}.ndjson"`,
       },
     });
   }

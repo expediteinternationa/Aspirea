@@ -387,7 +387,7 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
     await setRelayFail(false);
     await sidebar.getByRole('button', { name: 'Enquiries' }).click();
     await expect(page.getByRole('heading', { name: 'Website Enquiries Management' })).toBeVisible();
-    const devikaRow = page.locator('tbody tr', { hasText: 'Devika Sen' });
+    const devikaRow = page.locator('.enquiry-card-grid article', { hasText: 'Devika Sen' });
     await expect(devikaRow).toContainText('Admin: FAILED');
     await devikaRow.getByRole('button', { name: 'Retry Email' }).click();
     await expect(page.locator('.cms-notice')).toContainText('Email delivery succeeded');
@@ -395,13 +395,13 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
 
     // Verify Cost Calculator quote saved cleanly & filterable in Enquiries UI
     await page.getByLabel('Filter enquiry source').selectOption('COST_CALCULATOR');
-    await expect(page.locator('tbody')).toContainText('Rohan Verma');
+    await expect(page.locator('.enquiry-card-grid')).toContainText('Rohan Verma');
     await page.getByLabel('Filter enquiry source').selectOption('ALL');
 
     // Verify Search by Mobile Number (preserving UK leading zero 07911123456 & +44 country code & Email Verified badge!)
     const enqSearch = page.getByLabel('Search enquiries');
     await enqSearch.fill('07911123456');
-    const karanRow = page.locator('tbody tr', { hasText: 'Karan Kapoor' });
+    const karanRow = page.locator('.enquiry-card-grid article', { hasText: 'Karan Kapoor' });
     await expect(karanRow).toContainText('+44');
     await expect(karanRow).toContainText('07911123456');
     await expect(karanRow).toContainText('Email Verified');
@@ -411,7 +411,7 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
     const todayIso = new Date().toISOString().slice(0, 10);
     await page.getByLabel('Filter from date').fill(todayIso);
     await page.getByLabel('Filter to date').fill(todayIso);
-    await expect(page.locator('tbody')).toContainText('Meera Nair');
+    await expect(page.locator('.enquiry-card-grid')).toContainText('Meera Nair');
     await page.getByRole('button', { name: 'Clear Dates' }).click();
 
     // Mobile responsive check on Enquiries panel
@@ -421,7 +421,7 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
     await page.setViewportSize({ width: 1280, height: 850 });
 
     // Open Meera Nair enquiry details -> verify clickable tel: link & Copy Number -> update status & assign to Test Employee
-    const meeraRow = page.locator('tbody tr', { hasText: 'Meera Nair' });
+    const meeraRow = page.locator('.enquiry-card-grid article', { hasText: 'Meera Nair' });
     await expect(meeraRow.locator('a[href="tel:+919876543211"]')).toBeVisible();
     await meeraRow.getByRole('button', { name: 'View Details' }).click();
     const detailModal = page.getByRole('dialog');
@@ -438,7 +438,7 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
     await expect(meeraRow).toContainText('Test Employee');
 
     // Open Careers application row -> verify attached résumé and download from R2
-    const careerRow = page.locator('tbody tr', { hasText: 'Meera Career Candidate' });
+    const careerRow = page.locator('.enquiry-card-grid article', { hasText: 'Meera Career Candidate' });
     await careerRow.getByRole('button', { name: 'View Details' }).click();
     const careerDetailModal = page.getByRole('dialog');
     await expect(careerDetailModal).toContainText('meera-resume.pdf');
@@ -454,7 +454,7 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export Enquiries CSV' }).click(),
     ]);
-    expect(download.suggestedFilename()).toMatch(/^aspirea-enquiries-.*\.csv$/);
+    expect(download.suggestedFilename()).toMatch(/^aspirea-enquiries-\d{8}-\d{6}\d{3}Z\.csv$/);
 
     // 6. Employee login: strictly sees ONLY assigned enquiry (Meera Nair), NEVER sees Devika Sen or Email Configuration
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -470,11 +470,11 @@ test.describe('Admin-Controlled Gmail SMTP, Enquiry Workflow & RBAC', () => {
 
     await empSidebar.getByRole('button', { name: 'Assigned Enquiries' }).click();
     await expect(page.getByRole('heading', { name: 'My Assigned Enquiries' })).toBeVisible();
-    const empMeeraRow = page.locator('tbody tr', { hasText: 'Meera Nair' });
+    const empMeeraRow = page.locator('.enquiry-card-grid article', { hasText: 'Meera Nair' });
     await expect(empMeeraRow).toContainText('9876543211');
     await expect(empMeeraRow).toContainText('meera.nair@clientcorp.in');
     await expect(empMeeraRow.locator('a[href="tel:+919876543211"]')).toBeVisible();
-    await expect(page.locator('tbody')).not.toContainText('Devika Sen');
+    await expect(page.locator('.enquiry-card-grid')).not.toContainText('Devika Sen');
     await expect(page.getByRole('button', { name: 'Export Enquiries CSV' })).toHaveCount(0);
 
     // Employee can also view Details + Mobile Number & Copy button on assigned enquiry

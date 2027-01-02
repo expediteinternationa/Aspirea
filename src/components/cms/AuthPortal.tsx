@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { cms, CmsError } from '@/lib/cms-client';
 import type { CmsUser, Role } from '@/lib/cms-client';
@@ -37,12 +37,8 @@ function clearResetTokenFromUrl() {
 }
 
 export function AuthPortal({ portal, initialNotice = '', onAuthenticated }: Props) {
-  const [resetToken, setResetToken] = useState(() =>
-    typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('resetToken') ?? '') : '',
-  );
-  const [mode, setMode] = useState<AuthMode>(() =>
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('resetToken') ? 'reset' : 'login',
-  );
+  const [resetToken, setResetToken] = useState('');
+  const [mode, setMode] = useState<AuthMode>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [requestedRole, setRequestedRole] = useState<Role>('EMPLOYEE');
@@ -58,6 +54,13 @@ export function AuthPortal({ portal, initialNotice = '', onAuthenticated }: Prop
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(initialNotice);
   const [statusBanner, setStatusBanner] = useState<'PENDING_APPROVAL' | 'DISABLED' | 'REJECTED' | null>(null);
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('resetToken') ?? '';
+    if (!token) return;
+    setResetToken(token);
+    setMode('reset');
+  }, []);
 
   const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
   const activePw = mode === 'register' ? regPassword : mode === 'expired' ? expiredNewPw : resetPw;

@@ -1576,6 +1576,9 @@ h1 span { color: var(--blue-dark); }
   .cms-shell { padding: 32px 22px 56px; }
   .cms-hero { flex-direction: column; align-items: flex-start; }
   .cms-grid { grid-template-columns: 1fr; }
+  .enquiry-detail-grid { grid-template-columns: 1fr !important; }
+  .enquiry-card-grid { grid-template-columns: 1fr !important; }
+  .enquiry-card-details { grid-template-columns: 1fr !important; }
 }
 
 /* =========================================================

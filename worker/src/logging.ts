@@ -99,9 +99,17 @@ function partitionSegments(date: Date): { dt: string; hr: string } {
   return { dt: `${yyyy}-${mm}-${dd}`, hr };
 }
 
+export function formatSystemTimestamp(date: Date = new Date()): string {
+  return date.toISOString()
+    .replaceAll('-', '')
+    .replaceAll(':', '')
+    .replaceAll('.', '')
+    .replace('T', '-');
+}
+
 export function buildLogObjectKey(date: Date, traceId: string, suffix = randomHex(4)): string {
   const { dt, hr } = partitionSegments(date);
-  return `logs/dt=${dt}/hr=${hr}/${date.getTime()}_${traceId}_${suffix}.ndjson`;
+  return `logs/dt=${dt}/hr=${hr}/system-${formatSystemTimestamp(date)}_${date.getTime()}_${traceId}_${suffix}.ndjson`;
 }
 
 export async function writeLogBatchToR2(
@@ -540,7 +548,7 @@ export async function compactAndPruneR2Logs(env: Env, retentionDays = 30): Promi
       mergedKeys.push(o.key);
     }
     if (parts.length > 0) {
-      const archiveKey = `logs/archive/dt=${dt}/hr=${hr}/compact-${now}-${randomHex(4)}.ndjson`;
+      const archiveKey = `logs/archive/dt=${dt}/hr=${hr}/compact-system-${formatSystemTimestamp(new Date(now))}_${now}-${randomHex(4)}.ndjson`;
       await bucket.put(archiveKey, `${parts.join('\n')}\n`, {
         httpMetadata: { contentType: 'application/x-ndjson; charset=utf-8' },
         customMetadata: { compactedFrom: String(mergedKeys.length) },

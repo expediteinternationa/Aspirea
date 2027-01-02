@@ -50,6 +50,14 @@ export function toCsv(rows: (string | number | undefined | null)[][]): string {
     .join('\r\n');
 }
 
+export function systemTimestampForFilename(date: Date = new Date()): string {
+  return date.toISOString()
+    .replaceAll('-', '')
+    .replaceAll(':', '')
+    .replaceAll('.', '')
+    .replace('T', '-');
+}
+
 export function downloadCsv(filename: string, rows: (string | number | undefined | null)[][]) {
   if (typeof window === 'undefined') return;
   const blob = new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8;' });
